@@ -54,7 +54,7 @@ public final class ImportCiRunsService implements ImportCiRunsUseCase {
                     continue;
                 }
                 uploadReports.upload(new UploadReportsCommand(repository, run.commitSha(), run.branch(),
-                        run.runId(), run.attempt(), reports));
+                        run.runId(), run.attempt(), reports, run.startedAt()));
                 imported++;
             } catch (RuntimeException e) {
                 failures.add("run " + run.runId() + " attempt " + run.attempt() + ": " + e.getMessage());

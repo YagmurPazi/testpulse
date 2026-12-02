@@ -12,6 +12,7 @@ import io.github.yagmurpazi.testpulse.ingestion.application.port.out.InvalidRepo
 import io.github.yagmurpazi.testpulse.ingestion.domain.TestData;
 import io.github.yagmurpazi.testpulse.ingestion.domain.TestRun;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -84,6 +85,32 @@ class TestRunControllerTest {
     }
 
     @Test
+    void passesTheCiTimeWithAnyOffsetAsAnInstant() {
+        given(uploadReports.upload(any())).willReturn(IngestionResult.created(run));
+
+        upload("runAt", "2026-11-25T14:19:00+03:00");
+
+        ArgumentCaptor<UploadReportsCommand> command = ArgumentCaptor.forClass(UploadReportsCommand.class);
+        verify(uploadReports).upload(command.capture());
+        assertThat(command.getValue().runAt()).isEqualTo(Instant.parse("2026-11-25T11:19:00Z"));
+    }
+
+    @Test
+    void answersProblemDetailForAnUnreadableCiTime() {
+        MvcTestResult result = upload("runAt", "yesterday");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.detail").asString().contains("ISO-8601");
+    }
+
+    @Test
+    void answersWithTheCiTimeOfTheRun() {
+        given(uploadReports.upload(any())).willReturn(IngestionResult.created(run));
+
+        assertThat(upload()).bodyJson().extractingPath("$.runAt").isEqualTo(run.runAt().toString());
+    }
+
+    @Test
     void defaultsAttemptToOne() {
         given(uploadReports.upload(any())).willReturn(IngestionResult.created(run));
 
@@ -93,6 +120,7 @@ class TestRunControllerTest {
         verify(uploadReports).upload(command.capture());
         assertThat(command.getValue().attempt()).isEqualTo(1);
         assertThat(command.getValue().externalRunId()).isNull();
+        assertThat(command.getValue().runAt()).isNull();
     }
 
     @Test

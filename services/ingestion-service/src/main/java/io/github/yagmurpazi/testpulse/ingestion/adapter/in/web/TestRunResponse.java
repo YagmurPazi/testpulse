@@ -16,6 +16,7 @@ record TestRunResponse(
         String externalRunId,
         int attempt,
         Instant ingestedAt,
+        Instant runAt,
         Summary summary) {
 
     record Summary(int total, int passed, int failed, int errors, int skipped, int passedOnRerun) {
@@ -33,6 +34,7 @@ record TestRunResponse(
                 run.identity().externalRunId(),
                 run.identity().attempt(),
                 run.ingestedAt(),
+                run.runAt(),
                 new Summary(summary.total(), summary.passed(), summary.failed(), summary.errors(),
                         summary.skipped(), summary.passedOnRerun()));
     }

@@ -43,7 +43,7 @@ class JdbcTestRunRepository implements TestRunRepository {
     @Override
     public Optional<TestRun> findByIdentity(RunIdentity identity) {
         return jdbc.sql("""
-                        SELECT id, commit_sha, branch, ingested_at
+                        SELECT id, commit_sha, branch, ingested_at, run_at
                           FROM test_run
                          WHERE repository = :repository AND external_run_id = :externalRunId AND attempt = :attempt
                         """)
@@ -54,18 +54,20 @@ class JdbcTestRunRepository implements TestRunRepository {
                         rs.getObject("id", UUID.class),
                         new CommitSha(rs.getString("commit_sha")),
                         rs.getString("branch"),
-                        rs.getObject("ingested_at", OffsetDateTime.class)))
+                        rs.getObject("ingested_at", OffsetDateTime.class),
+                        rs.getObject("run_at", OffsetDateTime.class)))
                 .optional()
                 .map(row -> new TestRun(row.id(), identity, row.commitSha(), row.branch(),
-                        row.ingestedAt().toInstant(), findResults(row.id())));
+                        row.ingestedAt().toInstant(), findResults(row.id()), row.runAt().toInstant()));
     }
 
     @Override
     public boolean saveIfAbsent(TestRun run) {
         int inserted = jdbc.sql("""
                         INSERT INTO test_run
-                            (id, repository, external_run_id, attempt, commit_sha, branch, ingested_at)
-                        VALUES (:id, :repository, :externalRunId, :attempt, :commitSha, :branch, :ingestedAt)
+                            (id, repository, external_run_id, attempt, commit_sha, branch, ingested_at, run_at)
+                        VALUES (:id, :repository, :externalRunId, :attempt, :commitSha, :branch, :ingestedAt,
+                                :runAt)
                         ON CONFLICT ON CONSTRAINT uq_test_run_identity DO NOTHING
                         """)
                 .param("id", run.id())
@@ -75,6 +77,7 @@ class JdbcTestRunRepository implements TestRunRepository {
                 .param("commitSha", run.commitSha().value())
                 .param("branch", run.branch())
                 .param("ingestedAt", OffsetDateTime.ofInstant(run.ingestedAt(), ZoneOffset.UTC))
+                .param("runAt", OffsetDateTime.ofInstant(run.runAt(), ZoneOffset.UTC))
                 .update();
         if (inserted == 0) {
             return false;
@@ -134,6 +137,7 @@ class JdbcTestRunRepository implements TestRunRepository {
         return IntStream.range(0, list.size()).boxed().toList();
     }
 
-    private record RunRow(UUID id, CommitSha commitSha, String branch, OffsetDateTime ingestedAt) {
+    private record RunRow(UUID id, CommitSha commitSha, String branch, OffsetDateTime ingestedAt,
+            OffsetDateTime runAt) {
     }
 }

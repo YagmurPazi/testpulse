@@ -53,7 +53,8 @@ public final class UploadReportsService implements UploadReportsUseCase {
             results.addAll(parse(report));
         }
 
-        return ingestTestRun.ingest(new IngestTestRunCommand(identity, commitSha, command.branch(), results));
+        return ingestTestRun.ingest(new IngestTestRunCommand(identity, commitSha, command.branch(), results,
+                command.runAt()));
     }
 
     private List<TestCaseResult> parse(ReportFile report) {

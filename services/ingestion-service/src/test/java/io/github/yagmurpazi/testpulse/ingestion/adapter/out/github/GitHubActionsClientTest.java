@@ -45,15 +45,20 @@ class GitHubActionsClientTest {
                 .andRespond(withSuccess("""
                         {"total_count": 2, "workflow_runs": [
                           {"id": 45619835962, "run_attempt": 2, "head_sha": "2df61a9007755483d0305f636eb7415350ac4710",
-                           "head_branch": "main", "status": "completed", "updated_at": "2026-11-25T10:00:00Z"},
+                           "head_branch": "main", "status": "completed", "updated_at": "2026-11-25T10:00:00Z",
+                           "run_started_at": "2026-11-25T09:50:00Z"},
                           {"id": 45619835963, "run_attempt": 1, "head_sha": "9f2c4e1a7b3d5f60718293a4b5c6d7e8f9012345",
                            "head_branch": null, "status": "completed", "updated_at": "2026-11-25T11:00:00Z"}
                         ]}""", MediaType.APPLICATION_JSON));
 
         List<CiRun> runs = client.recentCompletedRuns("YagmurPazi/testpulse");
 
-        assertThat(runs).containsExactly(run, new CiRun("YagmurPazi/testpulse", "45619835963", 1,
-                "9f2c4e1a7b3d5f60718293a4b5c6d7e8f9012345", "unknown", Instant.parse("2026-11-25T11:00:00Z")));
+        assertThat(runs).containsExactly(
+                new CiRun("YagmurPazi/testpulse", "45619835962", 2, "2df61a9007755483d0305f636eb7415350ac4710", "main",
+                        Instant.parse("2026-11-25T10:00:00Z"), Instant.parse("2026-11-25T09:50:00Z")),
+                // no run_started_at: dated when stored
+                new CiRun("YagmurPazi/testpulse", "45619835963", 1, "9f2c4e1a7b3d5f60718293a4b5c6d7e8f9012345",
+                        "unknown", Instant.parse("2026-11-25T11:00:00Z"), null));
         github.verify();
     }
 

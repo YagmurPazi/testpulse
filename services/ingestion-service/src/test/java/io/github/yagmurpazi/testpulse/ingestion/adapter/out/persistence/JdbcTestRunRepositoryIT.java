@@ -12,6 +12,7 @@ import io.github.yagmurpazi.testpulse.ingestion.domain.TestRun;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +43,19 @@ class JdbcTestRunRepositoryIT extends IntegrationTest {
         assertThat(repository.saveIfAbsent(run)).isTrue();
 
         assertThat(repository.findByIdentity(TestData.IDENTITY)).contains(run);
+    }
+
+    @Test
+    void keepsTheCiTimeApartFromTheTimeOfStoring() {
+        TestRun run = new TestRun(UUID.randomUUID(), TestData.IDENTITY, TestData.COMMIT, "main", TestData.NOW,
+                List.of(TestData.passed("a")), TestData.NOW.minus(Duration.ofDays(9)));
+
+        repository.saveIfAbsent(run);
+
+        assertThat(repository.findByIdentity(TestData.IDENTITY)).hasValueSatisfying(stored -> {
+            assertThat(stored.runAt()).isEqualTo(TestData.NOW.minus(Duration.ofDays(9)));
+            assertThat(stored.ingestedAt()).isEqualTo(TestData.NOW);
+        });
     }
 
     @Test

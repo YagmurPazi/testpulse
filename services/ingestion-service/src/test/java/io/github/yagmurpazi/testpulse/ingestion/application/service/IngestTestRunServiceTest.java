@@ -12,6 +12,8 @@ import io.github.yagmurpazi.testpulse.ingestion.domain.RunIdentity;
 import io.github.yagmurpazi.testpulse.ingestion.domain.TestData;
 import io.github.yagmurpazi.testpulse.ingestion.domain.TestRun;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +40,22 @@ class IngestTestRunServiceTest {
         assertThat(result.run().results()).hasSize(2);
         assertThat(repository.findByIdentity(IDENTITY)).contains(result.run());
         assertThat(publisher.published()).containsExactly(result.run());
+    }
+
+    @Test
+    void datesTheRunWithItsCiTimeWhenKnown() {
+        Instant ciTime = NOW.minus(Duration.ofDays(3));
+
+        IngestionResult result = service.ingest(new IngestTestRunCommand(IDENTITY, COMMIT, "main",
+                List.of(TestData.passed("a")), ciTime));
+
+        assertThat(result.run().runAt()).isEqualTo(ciTime);
+        assertThat(result.run().ingestedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void datesTheRunWhenItIsStoredWithoutCiTime() {
+        assertThat(service.ingest(command(IDENTITY)).run().runAt()).isEqualTo(NOW);
     }
 
     @Test

@@ -54,7 +54,8 @@ final class TestRunIngestedMapper {
                     run.identity().attempt(),
                     parts.get(i),
                     i + 1,
-                    parts.size()));
+                    parts.size(),
+                    run.runAt()));
         }
         return events;
     }

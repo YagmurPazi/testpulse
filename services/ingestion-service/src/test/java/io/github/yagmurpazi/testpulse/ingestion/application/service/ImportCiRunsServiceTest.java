@@ -30,6 +30,7 @@ class ImportCiRunsServiceTest {
 
     private static final String REPOSITORY = "acme/checkout";
     private static final String SHA = "9f2c4e1a7b3d5f60718293a4b5c6d7e8f9012345";
+    private static final Instant STARTED = Instant.parse("2026-11-25T09:50:00Z");
 
     private final FakeCiRunSource source = new FakeCiRunSource();
     private final InMemoryTestRunRepository testRuns = new InMemoryTestRunRepository();
@@ -53,6 +54,7 @@ class ImportCiRunsServiceTest {
         assertThat(first.branch()).isEqualTo("main");
         assertThat(first.attempt()).isEqualTo(2);
         assertThat(first.reports()).extracting(ReportFile::name).containsExactly("TEST-A.xml");
+        assertThat(first.runAt()).as("dated with the attempt's start in CI").isEqualTo(STARTED);
     }
 
     @Test
@@ -110,7 +112,7 @@ class ImportCiRunsServiceTest {
     }
 
     private static CiRun run(String runId, int attempt, String completedAt) {
-        return new CiRun(REPOSITORY, runId, attempt, SHA, "main", Instant.parse(completedAt));
+        return new CiRun(REPOSITORY, runId, attempt, SHA, "main", Instant.parse(completedAt), STARTED);
     }
 
     private static ReportFile report(String name) {
