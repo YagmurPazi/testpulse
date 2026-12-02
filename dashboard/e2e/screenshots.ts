@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const OUT = '../docs/images';
 
-test.use({ viewport: { width: 1280, height: 860 }, colorScheme: 'light' });
+// Reduced motion: the chart renders without its animation, so a screenshot never catches the bars half-grown.
+test.use({ viewport: { width: 1280, height: 860 }, colorScheme: 'light', reducedMotion: 'reduce' });
 
 async function waitForDemo(page: Page): Promise<void> {
   // The seed uploads 26 runs; the analysis is done when acme/payments has its flaky test.

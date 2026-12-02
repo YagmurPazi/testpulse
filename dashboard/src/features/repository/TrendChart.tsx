@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DailyTrend } from '../../api/types';
 import { formatDay, plural } from '../../lib/format';
+import { prefersReducedMotion } from '../../lib/motion';
 import styles from './RepositoryPage.module.css';
 import { totals } from './trend';
 
@@ -10,6 +11,7 @@ import { totals } from './trend';
  */
 export function TrendChart({ trend, days }: { trend: DailyTrend[]; days: number }) {
   const sum = totals(trend);
+  const animate = !prefersReducedMotion();
   return (
     <figure className={`card ${styles.trend}`}>
       <figcaption>
@@ -35,8 +37,20 @@ export function TrendChart({ trend, days }: { trend: DailyTrend[]; days: number 
           cursor={{ fill: 'var(--bg)' }}
         />
         <Legend />
-        <Bar dataKey="failures" name="Failed" stackId="day" fill="var(--failed)" />
-        <Bar dataKey="passedOnRerun" name="Passed after rerun" stackId="day" fill="var(--suspicious)" />
+        <Bar
+          dataKey="failures"
+          name="Failed"
+          stackId="day"
+          fill="var(--failed)"
+          isAnimationActive={animate}
+        />
+        <Bar
+          dataKey="passedOnRerun"
+          name="Passed after rerun"
+          stackId="day"
+          fill="var(--suspicious)"
+          isAnimationActive={animate}
+        />
       </BarChart>
       <details className={styles.trendTable}>
         <summary>Show as table</summary>
