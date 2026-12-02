@@ -76,7 +76,8 @@ class TestRunIngestedListener {
                     + e.getMessage(), e);
         }
         return new ProcessTestRunCommand(event.eventId(), event.runId(), event.repository(), event.commitSha(),
-                event.attempt(), event.occurredAt(), event.results().stream()
+                // the CI time: executions and status changes are dated when the run happened (ADR-0014)
+                event.attempt(), event.runAt(), event.results().stream()
                         .map(result -> new ExecutedTest(result.className(), result.testName(),
                                 Outcome.valueOf(result.outcome().name()), result.rerunFailures(),
                                 result.durationMillis()))

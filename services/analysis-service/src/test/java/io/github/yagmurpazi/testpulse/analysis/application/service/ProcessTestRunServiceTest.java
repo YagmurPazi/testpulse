@@ -60,6 +60,24 @@ class ProcessTestRunServiceTest {
         assertThat(recorded.execution().executedAt()).isEqualTo(T1);
     }
 
+    /**
+     * Runs are imported in batches and can arrive out of CI order (ADR-0014). A run that happened before the latest
+     * status change is recorded, but it is no evidence for or against that change.
+     */
+    @Test
+    void anOlderRunArrivingLateCannotOverturnALaterStatusChange() {
+        service.process(run(COMMIT, 1, T1.plusSeconds(3600), test("appliesDiscount", Outcome.ERROR, 0)));
+        service.process(run(COMMIT, 2, T1.plusSeconds(3900), test("appliesDiscount", Outcome.PASSED, 0)));
+        assertThat(tests.byName("appliesDiscount").status()).isEqualTo(TestStatus.SUSPICIOUS);
+
+        // happened an hour before the change: on its own it would be flaky evidence (passed only after a rerun)
+        ProcessingResult late = service.process(run("4a1b2c3", 1, T1, test("appliesDiscount", Outcome.PASSED, 1)));
+
+        assertThat(late.changes()).isEmpty();
+        assertThat(tests.byName("appliesDiscount").status()).isEqualTo(TestStatus.SUSPICIOUS);
+        assertThat(executions.of(tests.byName("appliesDiscount").id())).hasSize(3);
+    }
+
     @Test
     void ignoresARedeliveredEvent() {
         ProcessTestRunCommand command = run(COMMIT, 1, T1, test("calculatesTotal", Outcome.PASSED, 0));

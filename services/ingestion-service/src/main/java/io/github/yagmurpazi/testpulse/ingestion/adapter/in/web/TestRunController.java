@@ -5,6 +5,9 @@ import io.github.yagmurpazi.testpulse.ingestion.application.port.in.ReportFile;
 import io.github.yagmurpazi.testpulse.ingestion.application.port.in.UploadReportsCommand;
 import io.github.yagmurpazi.testpulse.ingestion.application.port.in.UploadReportsUseCase;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -39,7 +42,8 @@ class TestRunController {
             @RequestParam String commitSha,
             @RequestParam String branch,
             @RequestParam(required = false) String externalRunId,
-            @RequestParam(defaultValue = "1") int attempt) throws IOException {
+            @RequestParam(defaultValue = "1") int attempt,
+            @RequestParam(required = false) String runAt) throws IOException {
 
         List<ReportFile> files = new ArrayList<>();
         for (MultipartFile report : reports) {
@@ -49,9 +53,23 @@ class TestRunController {
         }
 
         IngestionResult result = uploadReports.upload(
-                new UploadReportsCommand(repository, commitSha, branch, externalRunId, attempt, files));
+                new UploadReportsCommand(repository, commitSha, branch, externalRunId, attempt, files,
+                        parseRunAt(runAt)));
 
         HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(status).body(TestRunResponse.from(result));
+    }
+
+    /** ISO-8601 with an offset, such as {@code 2026-11-25T14:19:00Z} or {@code 2026-11-25T17:19:00+03:00}. */
+    static Instant parseRunAt(String runAt) {
+        if (runAt == null || runAt.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(runAt.trim()).toInstant();
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(
+                    "runAt must be an ISO-8601 time with an offset, such as 2026-11-25T14:19:00Z", e);
+        }
     }
 }

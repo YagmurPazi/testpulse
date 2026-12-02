@@ -58,7 +58,8 @@ public final class GitHubActionsClient implements CiRunSource {
                 ownerAndName[0], ownerAndName[1], runsPerImport);
         return body.path("workflow_runs").valueStream()
                 .map(run -> new CiRun(repository, run.path("id").asString(), run.path("run_attempt").asInt(1),
-                        run.path("head_sha").asString(), branch(run), Instant.parse(run.path("updated_at").asString())))
+                        run.path("head_sha").asString(), branch(run), Instant.parse(run.path("updated_at").asString()),
+                        instant(run.path("run_started_at"))))
                 .toList();
     }
 
@@ -112,6 +113,12 @@ public final class GitHubActionsClient implements CiRunSource {
         String json = api.get().uri(uriTemplate, variables).header(HttpHeaders.AUTHORIZATION, authorization)
                 .retrieve().body(String.class);
         return jsonMapper.readTree(json == null ? "{}" : json);
+    }
+
+    /** {@code null} for a missing or empty field: the run is then dated when it is stored. */
+    private static Instant instant(JsonNode field) {
+        String value = field.asString("");
+        return value.isBlank() ? null : Instant.parse(value);
     }
 
     private static String branch(JsonNode run) {

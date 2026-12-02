@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.yagmurpazi.testpulse.ingestion.IntegrationTest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -50,6 +52,28 @@ class UploadTestRunsIT extends IntegrationTest {
     }
 
     @Test
+    void storesTheCiTimeAndPublishesIt() throws IOException {
+        ResponseEntity<JsonNode> response = uploadWithRunAt("45619835962", "2026-11-20T08:00:00Z", SUREFIRE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody().path("runAt").asString()).isEqualTo("2026-11-20T08:00:00Z");
+        assertThat(jdbc.sql("SELECT run_at FROM test_run").query(Instant.class).single())
+                .isEqualTo("2026-11-20T08:00:00Z");
+        assertThat(jdbc.sql("SELECT payload FROM outbox_event").query(String.class).single())
+                .contains("\"runAt\":\"2026-11-20T08:00:00Z\"");
+    }
+
+    @Test
+    void rejectsARunInTheFutureWithoutStoringAnything() throws IOException {
+        ResponseEntity<JsonNode> response = uploadWithRunAt("45619835962",
+                Instant.now().plus(Duration.ofHours(1)).toString(), SUREFIRE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().path("detail").asString()).contains("in the future");
+        assertThat(count("test_run")).isZero();
+    }
+
+    @Test
     void answersOkWithSameRunWhenTheSameRunIsUploadedAgain() throws IOException {
         JsonNode first = upload("45619835962", FAILSAFE, SUREFIRE).getBody();
 
@@ -84,7 +108,15 @@ class UploadTestRunsIT extends IntegrationTest {
     }
 
     private ResponseEntity<JsonNode> upload(String externalRunId, String... resources) throws IOException {
+        return uploadWithRunAt(externalRunId, null, resources);
+    }
+
+    private ResponseEntity<JsonNode> uploadWithRunAt(String externalRunId, String runAt, String... resources)
+            throws IOException {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        if (runAt != null) {
+            form.add("runAt", runAt);
+        }
         for (String resource : resources) {
             form.add("reports", file(resource));
         }

@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,7 +36,8 @@ import org.junit.jupiter.api.Test;
 class DemoRunsTest {
 
     private static final Path DEMO_RUNS = Path.of("../../demo/runs");
-    private static final Instant START = Instant.parse("2026-11-25T10:00:00Z");
+    /** The moment the seed uploads the runs; run.env times are relative to it (RUN_AGO_MINUTES) or absolute. */
+    private static final Instant SEEDED_AT = Instant.parse("2026-12-01T12:00:00Z");
 
     private final InMemoryPorts.Tests tests = new InMemoryPorts.Tests();
     private final InMemoryPorts.Changes changes = new InMemoryPorts.Changes();
@@ -50,9 +52,20 @@ class DemoRunsTest {
         try (Stream<Path> dirs = Files.list(DEMO_RUNS)) {
             runs = dirs.filter(Files::isDirectory).sorted().toList();
         }
-        for (int i = 0; i < runs.size(); i++) {
-            service.process(command(runs.get(i), START.plusSeconds(60L * i)));
+        for (Path run : runs) {
+            service.process(command(run));
         }
+    }
+
+    @Test
+    void datesThePaymentsRunsOverTheLastTwoWeeks() {
+        List<Instant> changed = changes.logged().stream()
+                .filter(change -> change.key().repository().equals("acme/payments"))
+                .map(StatusChange::changedAt).toList();
+
+        assertThat(changed).isNotEmpty().allSatisfy(time -> assertThat(time)
+                .isBetween(SEEDED_AT.minus(Duration.ofDays(14)), SEEDED_AT));
+        assertThat(changed).isSorted();
     }
 
     @Test
@@ -102,7 +115,7 @@ class DemoRunsTest {
         return changes.logged().stream().filter(change -> change.key().testName().equals(testName)).toList();
     }
 
-    private static ProcessTestRunCommand command(Path run, Instant runTime) throws IOException {
+    private static ProcessTestRunCommand command(Path run) throws IOException {
         Map<String, String> env = new HashMap<>();
         for (String line : Files.readAllLines(run.resolve("run.env"))) {
             int separator = line.indexOf('=');
@@ -117,7 +130,15 @@ class DemoRunsTest {
             }
         }
         return new ProcessTestRunCommand(UUID.randomUUID(), UUID.randomUUID(), env.get("REPOSITORY"),
-                env.get("COMMIT_SHA"), Integer.parseInt(env.get("ATTEMPT")), runTime, executed);
+                env.get("COMMIT_SHA"), Integer.parseInt(env.get("ATTEMPT")), runTime(env), executed);
+    }
+
+    /** As scripts/seed.sh computes it. */
+    private static Instant runTime(Map<String, String> env) {
+        if (env.containsKey("RUN_AT")) {
+            return Instant.parse(env.get("RUN_AT"));
+        }
+        return SEEDED_AT.minus(Duration.ofMinutes(Long.parseLong(env.getOrDefault("RUN_AGO_MINUTES", "0"))));
     }
 
     /** Just enough of the Surefire format for the demo; ingestion-service has the real parser. */

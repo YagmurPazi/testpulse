@@ -7,6 +7,7 @@ import io.github.yagmurpazi.testpulse.ingestion.application.port.out.TestRunEven
 import io.github.yagmurpazi.testpulse.ingestion.application.port.out.TestRunRepository;
 import io.github.yagmurpazi.testpulse.ingestion.domain.TestRun;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,8 +41,10 @@ public final class IngestTestRunService implements IngestTestRunUseCase {
             return IngestionResult.alreadyIngested(existing.get());
         }
 
+        Instant now = clock.instant();
+        Instant runAt = command.runAt() == null ? now : command.runAt();
         TestRun run = new TestRun(idGenerator.get(), command.identity(), command.commitSha(), command.branch(),
-                clock.instant(), command.results());
+                now, command.results(), runAt);
 
         // A concurrent request with the same identity may have stored it between the lookup and this point.
         if (!repository.saveIfAbsent(run)) {

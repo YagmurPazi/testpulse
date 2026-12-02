@@ -9,7 +9,14 @@ set -eu
 INGESTION_URL="${INGESTION_URL:-http://localhost:8081}"
 RUNS_DIR="${RUNS_DIR:-$(dirname "$0")/../demo/runs}"
 
+# ISO-8601 UTC time of a Unix epoch second; busybox (the seed container) and BSD (macOS) date differ.
+iso_time() {
+    date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ
+}
+
 for run in "$RUNS_DIR"/*/; do
+    # A run.env may set RUN_AT (the CI time) or RUN_AGO_MINUTES (relative to now, so the demo stays recent).
+    unset RUN_AT RUN_AGO_MINUTES
     # shellcheck disable=SC1091
     . "$run/run.env"
     set -- \
@@ -18,6 +25,11 @@ for run in "$RUNS_DIR"/*/; do
         -F "branch=$BRANCH" \
         -F "externalRunId=$EXTERNAL_RUN_ID" \
         -F "attempt=$ATTEMPT"
+    if [ -n "${RUN_AT:-}" ]; then
+        set -- "$@" -F "runAt=$RUN_AT"
+    elif [ -n "${RUN_AGO_MINUTES:-}" ]; then
+        set -- "$@" -F "runAt=$(iso_time $(( $(date +%s) - RUN_AGO_MINUTES * 60 )))"
+    fi
     for report in "$run"*.xml; do
         set -- "$@" -F "reports=@$report;type=application/xml"
     done

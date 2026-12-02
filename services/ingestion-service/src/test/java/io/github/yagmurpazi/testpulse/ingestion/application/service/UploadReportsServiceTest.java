@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,17 @@ class UploadReportsServiceTest {
         assertThat(ingested.branch()).isEqualTo("main");
         assertThat(ingested.results()).extracting(TestCaseResult::testName)
                 .containsExactly("first", "second", "third");
+        assertThat(ingested.runAt()).as("no CI time given").isNull();
+    }
+
+    @Test
+    void passesTheCiTimeOn() {
+        Instant ciTime = Instant.parse("2026-11-25T11:40:00Z");
+
+        service.upload(new UploadReportsCommand("acme/shop", "abcdef1", "main", "42", 3,
+                List.of(report("a.xml", "first")), ciTime));
+
+        assertThat(ingest.lastCommand.runAt()).isEqualTo(ciTime);
     }
 
     @Test

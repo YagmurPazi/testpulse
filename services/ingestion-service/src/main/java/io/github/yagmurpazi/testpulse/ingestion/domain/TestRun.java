@@ -1,5 +1,6 @@
 package io.github.yagmurpazi.testpulse.ingestion.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -14,6 +15,7 @@ import java.util.UUID;
  * @param branch     branch name
  * @param ingestedAt when TestPulse stored the run
  * @param results    test case results, never empty
+ * @param runAt      when the run happened in CI; at most {@link #MAX_CLOCK_SKEW} after {@code ingestedAt}
  */
 public record TestRun(
         UUID id,
@@ -21,7 +23,11 @@ public record TestRun(
         CommitSha commitSha,
         String branch,
         Instant ingestedAt,
-        List<TestCaseResult> results) {
+        List<TestCaseResult> results,
+        Instant runAt) {
+
+    /** How far a CI clock may run ahead of TestPulse's before a run time counts as in the future. */
+    public static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(5);
 
     public TestRun {
         Objects.requireNonNull(id, "id");
@@ -36,6 +42,16 @@ public record TestRun(
         if (results.isEmpty()) {
             throw new IllegalArgumentException("a test run must contain at least one test result");
         }
+        Objects.requireNonNull(runAt, "runAt");
+        if (runAt.isAfter(ingestedAt.plus(MAX_CLOCK_SKEW))) {
+            throw new IllegalArgumentException("runAt " + runAt + " is in the future");
+        }
+    }
+
+    /** A run whose CI time is unknown, dated when it was stored. */
+    public TestRun(UUID id, RunIdentity identity, CommitSha commitSha, String branch, Instant ingestedAt,
+            List<TestCaseResult> results) {
+        this(id, identity, commitSha, branch, ingestedAt, results, ingestedAt);
     }
 
     public RunSummary summary() {

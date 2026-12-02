@@ -21,13 +21,15 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>The golden file {@code contracts/test-run-ingested-v1.json} is the v1 format as first published;
  * {@code contracts/test-run-ingested-v1-parts.json} is v1 with the optional {@code part} and {@code parts} fields added
- * later. If one of these tests fails after a change, the change breaks consumers: keep the old format or introduce a
- * new schema version.
+ * later, and {@code contracts/test-run-ingested-v1-run-at.json} adds the optional {@code runAt}. If one of these tests
+ * fails after a change, the change breaks consumers: keep the old format or introduce a new schema version.
  */
 class TestRunIngestedContractTest {
 
     private static final String V1_FIXTURE = "/contracts/test-run-ingested-v1.json";
     private static final String V1_PARTS_FIXTURE = "/contracts/test-run-ingested-v1-parts.json";
+    private static final String V1_RUN_AT_FIXTURE = "/contracts/test-run-ingested-v1-run-at.json";
+    private static final Instant CI_TIME = Instant.parse("2026-11-25T11:40:00Z");
 
     private final JsonMapper mapper = JsonMapper.builder().build();
 
@@ -54,11 +56,28 @@ class TestRunIngestedContractTest {
     }
 
     @Test
-    void writesV1FormatWithParts() throws IOException {
-        // Parse the written JSON instead of using valueToTree, so both trees use the same numeric node types.
-        JsonNode written = mapper.readTree(mapper.writeValueAsString(secondOfThreeParts()));
+    void datesAnEventWrittenBeforeRunAtExistedWhenItWasStored() throws IOException {
+        for (String fixture : new String[] {V1_FIXTURE, V1_PARTS_FIXTURE}) {
+            TestRunIngested event = mapper.readValue(fixture(fixture), TestRunIngested.class);
 
-        assertThat(written).isEqualTo(mapper.readTree(fixture(V1_PARTS_FIXTURE)));
+            assertThat(event.runAt()).as(fixture).isEqualTo(event.occurredAt());
+        }
+    }
+
+    @Test
+    void readsTheCiTimeOfARun() throws IOException {
+        TestRunIngested event = mapper.readValue(fixture(V1_RUN_AT_FIXTURE), TestRunIngested.class);
+
+        assertThat(event).isEqualTo(withCiTime());
+        assertThat(event.runAt()).isEqualTo(CI_TIME).isBefore(event.occurredAt());
+    }
+
+    @Test
+    void writesV1FormatWithPartsAndRunAt() throws IOException {
+        // Parse the written JSON instead of using valueToTree, so both trees use the same numeric node types.
+        JsonNode written = mapper.readTree(mapper.writeValueAsString(withCiTime()));
+
+        assertThat(written).isEqualTo(mapper.readTree(fixture(V1_RUN_AT_FIXTURE)));
     }
 
     @ParameterizedTest
@@ -149,6 +168,13 @@ class TestRunIngestedContractTest {
         return new TestRunIngested(whole.eventId(), whole.schemaVersion(), whole.occurredAt(), whole.runId(),
                 whole.repository(), whole.commitSha(), whole.branch(), whole.externalRunId(), whole.attempt(),
                 whole.results(), 2, 3);
+    }
+
+    private static TestRunIngested withCiTime() {
+        TestRunIngested part = secondOfThreeParts();
+        return new TestRunIngested(part.eventId(), part.schemaVersion(), part.occurredAt(), part.runId(),
+                part.repository(), part.commitSha(), part.branch(), part.externalRunId(), part.attempt(),
+                part.results(), part.part(), part.parts(), CI_TIME);
     }
 
     private static InputStream fixture() {

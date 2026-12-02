@@ -54,7 +54,8 @@ Back to acme/payments → `capturesPayment`: four failures in a row, then fixed.
 acme/checkout → `appliesDiscount` (flaky: passed and failed on the same commit) → **Quarantine…** → read the
 explanation → **Quarantine test**. Then **Release…**: it goes back to suspicious, not to stable.
 
-Switch to Mailpit: the e-mails for "Flaky test" and "Quarantined" are there, with the reason and a link back.
+Switch to Mailpit: the e-mails for "Flaky test" and "Quarantined" are there, with the reason and a link back. The
+payments changes happened days ago in the demo's timeline, so they are not news and were not sent (ADR-0011).
 
 *Shows:* manual decisions in the lifecycle, the outbox → Kafka → notification-service path, idempotent delivery.
 

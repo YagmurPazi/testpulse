@@ -31,6 +31,7 @@ class TestRunIngestedMapperTest {
         TestRunIngested event = events.getFirst();
         assertThat(event.part()).isEqualTo(1);
         assertThat(event.parts()).isEqualTo(1);
+        assertThat(event.runAt()).isEqualTo(run.runAt());
 
         assertThat(event.eventId()).isEqualTo(eventId);
         assertThat(event.schemaVersion()).isEqualTo(TestRunIngested.SCHEMA_VERSION);
