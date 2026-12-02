@@ -31,6 +31,9 @@ import java.util.UUID;
  * @param results       the test case results of the run, or of this part of it
  * @param part          number of this part, from 1; 1 in events written before parts existed
  * @param parts         number of parts of the run; 1 in events written before parts existed
+ * @param runAt         when the run happened in CI, the time its executions and status changes are dated with
+ *                      (ADR-0014); {@link #occurredAt()} in events written before it existed, and when the CI time is
+ *                      unknown
  */
 public record TestRunIngested(
         UUID eventId,
@@ -44,7 +47,8 @@ public record TestRunIngested(
         int attempt,
         List<TestCaseResult> results,
         Integer part,
-        Integer parts) {
+        Integer parts,
+        Instant runAt) {
 
     /**
      * Current contract version. Additive, optional fields keep the version; renaming, removing or changing the
@@ -78,12 +82,24 @@ public record TestRunIngested(
         if (part < 1 || part > parts) {
             throw new IllegalArgumentException("part must be between 1 and parts, was " + part + " of " + parts);
         }
+        if (runAt == null) {
+            // written before runAt existed, or the CI time is unknown: the run is dated when it was stored
+            runAt = occurredAt;
+        }
     }
 
-    /** The whole run in one event. */
+    /** The whole run in one event, dated when it was stored. */
     public TestRunIngested(UUID eventId, int schemaVersion, Instant occurredAt, UUID runId, String repository,
             String commitSha, String branch, String externalRunId, int attempt, List<TestCaseResult> results) {
         this(eventId, schemaVersion, occurredAt, runId, repository, commitSha, branch, externalRunId, attempt,
-                results, 1, 1);
+                results, 1, 1, null);
+    }
+
+    /** One part of a run, dated when it was stored. */
+    public TestRunIngested(UUID eventId, int schemaVersion, Instant occurredAt, UUID runId, String repository,
+            String commitSha, String branch, String externalRunId, int attempt, List<TestCaseResult> results,
+            Integer part, Integer parts) {
+        this(eventId, schemaVersion, occurredAt, runId, repository, commitSha, branch, externalRunId, attempt,
+                results, part, parts, null);
     }
 }
