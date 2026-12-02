@@ -40,6 +40,18 @@ class TestRunIngestedListenerTest {
     }
 
     @Test
+    void datesTheRunWithItsCiTimeNotWithWhenItWasStored() {
+        java.time.Instant stored = java.time.Instant.parse("2026-12-02T19:00:00Z");
+        java.time.Instant ranInCi = java.time.Instant.parse("2026-11-25T09:50:00Z");
+        TestRunIngested event = new TestRunIngested(java.util.UUID.randomUUID(), 1, stored,
+                java.util.UUID.randomUUID(), "acme/checkout", "9f2c4e1", "main", "1001", 1, List.of(
+                        new TestCaseResult("io.example.CheckoutTest", "a", TestOutcome.PASSED, 1, 0, null)),
+                1, 1, ranInCi);
+
+        assertThat(TestRunIngestedListener.toCommand(event).runTime()).isEqualTo(ranInCi);
+    }
+
+    @Test
     void classifiesUnreadableJsonAsInvalid() {
         assertThatThrownBy(() -> listener.parse("not json"))
                 .isInstanceOf(InvalidEventException.class).hasMessageStartingWith("Unreadable");

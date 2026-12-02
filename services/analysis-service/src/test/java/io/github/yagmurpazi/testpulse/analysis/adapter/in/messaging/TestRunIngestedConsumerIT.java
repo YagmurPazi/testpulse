@@ -7,6 +7,7 @@ import io.github.yagmurpazi.testpulse.analysis.IntegrationTest;
 import io.github.yagmurpazi.testpulse.events.TestRunIngested;
 import io.github.yagmurpazi.testpulse.events.Topics;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,21 @@ class TestRunIngestedConsumerIT extends IntegrationTest {
 
         awaitTests(repository, 2);
         assertThat(count("test_execution")).isEqualTo(2);
+    }
+
+    @Test
+    void datesTheExecutionsWithTheCiTimeOfTheRun() {
+        String repository = uniqueRepository();
+        TestRunIngested stored = TestRunIngestedEvents.event(repository, "appliesDiscount");
+        Instant ranInCi = Instant.parse("2026-11-20T08:00:00Z");
+
+        send(new TestRunIngested(stored.eventId(), stored.schemaVersion(), stored.occurredAt(), stored.runId(),
+                stored.repository(), stored.commitSha(), stored.branch(), stored.externalRunId(), stored.attempt(),
+                stored.results(), 1, 1, ranInCi));
+
+        awaitTests(repository, 1);
+        assertThat(jdbc.sql("SELECT executed_at FROM test_execution").query(Instant.class).single())
+                .isEqualTo(ranInCi);
     }
 
     @Test
