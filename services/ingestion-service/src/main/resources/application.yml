@@ -1,6 +1,12 @@
 spring:
   application:
     name: ingestion-service
+  task:
+    scheduling:
+      pool:
+        # One thread per scheduled task: the outbox relay (every second) and the GitHub importer (minutes per
+        # import at worst). With Spring's default of one thread, an import held back every event meanwhile.
+        size: 2
   # Local development defaults; containers override these through environment variables.
   datasource:
     url: jdbc:postgresql://localhost:5432/ingestion
