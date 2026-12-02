@@ -11,6 +11,9 @@
 //   authorizesCard     fails and passes on one re-run commit -> suspicious, not yet recovered
 //   others             always pass
 // analysis-service's DemoRunsTest replays these files and checks that the story still holds.
+//
+// The runs are spread over the last two weeks: RUN_AGO_MINUTES tells the seed how long before the upload each one
+// happened, so the dashboard's trend shows them on their own days (ADR-0014).
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,6 +21,17 @@ import path from 'node:path';
 const RUNS_DIR = path.resolve(import.meta.dirname, '../demo/runs');
 const REPOSITORY = 'acme/payments';
 const FIRST_DIR_NUMBER = 5;
+
+// A commit every 17 hours, the last one two hours ago; a CI re-run 25 minutes after its first attempt.
+const HOURS_BETWEEN_COMMITS = 17;
+const HOURS_SINCE_LAST_COMMIT = 2;
+const MINUTES_UNTIL_RERUN = 25;
+const LAST_COMMIT = 20;
+
+function minutesAgo(commit, attempt) {
+  const hours = HOURS_SINCE_LAST_COMMIT + (LAST_COMMIT - commit) * HOURS_BETWEEN_COMMITS;
+  return hours * 60 - (attempt - 1) * MINUTES_UNTIL_RERUN;
+}
 
 // [commit index, attempt, story note]; a commit index repeated with attempt 2 is a CI re-run of that commit.
 const RUNS = [
@@ -120,6 +134,7 @@ RUNS.forEach(([commit, attempt, note], runIndex) => {
     'BRANCH=main',
     `EXTERNAL_RUN_ID=${3000 + commit}`,
     `ATTEMPT=${attempt}`,
+    `RUN_AGO_MINUTES=${minutesAgo(commit, attempt)}`,
     '',
   ].join('\n');
   writeFileSync(path.join(dir, 'run.env'), env);

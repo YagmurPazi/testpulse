@@ -36,6 +36,7 @@ export async function seedFlakyRepository(request: APIRequestContext, label: str
 async function upload(request: APIRequestContext, repository: string, runDir: string): Promise<void> {
   const env = parseEnv(await readFile(path.join(runDir, 'run.env'), 'utf8'));
   const form = new FormData();
+  // No runAt: the runs are dated when uploaded, so their status changes are recent enough to be notified.
   form.set('repository', repository);
   form.set('commitSha', required(env, 'COMMIT_SHA'));
   form.set('branch', required(env, 'BRANCH'));
